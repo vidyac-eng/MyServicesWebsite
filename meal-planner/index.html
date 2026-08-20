@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#202733">
+<link rel="manifest" href="manifest.json">
+<title>My Calorie Tracker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#17202a}
+.app{max-width:700px;margin:auto;padding:18px 16px 90px}.top{display:flex;justify-content:space-between;align-items:center}h1{font-size:25px;margin:5px 0}.date{color:#697586;font-size:13px}
+.card{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #0000000d}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric{padding:12px 6px;background:#f2f4f7;border-radius:14px;text-align:center}.metric b{font-size:20px;display:block}.metric small{color:#667085}
+input,button{font:inherit;border-radius:11px;border:1px solid #d0d5dd;padding:11px;width:100%}button{background:#202733;color:#fff;border:0;font-weight:650;cursor:pointer}
+.search{margin-bottom:8px}.foods{max-height:270px;overflow:auto}.food{padding:11px;border-bottom:1px solid #eee;cursor:pointer}.food b{display:block}.food small{color:#667085}
+.row{display:grid;grid-template-columns:1fr 110px;gap:8px}.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.quick button{font-size:13px;padding:9px}
+.entry{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee}.entry small,.muted{color:#667085;font-size:13px}.x{width:38px;padding:7px;background:#eee;color:#333}
+.hidden{display:none}.suggest{background:#f7f7f8;border-radius:12px;padding:11px}.online{background:#eef6ff;color:#1d4ed8}
+</style>
+</head>
+<body>
+<div style="max-width:700px;margin:10px auto;padding:0 16px"><a href="../" style="text-decoration:none;color:#344054;font-weight:700">← My Services</a></div><div class="app">
+<div class="top"><div><h1>🍽️ My Calorie Tracker</h1><div class="date" id="date"></div></div><button style="width:auto;padding:9px 12px" onclick="newDay()">New day</button></div>
+
+<div class="card">
+<div class="metrics">
+<div class="metric"><b id="cal">0</b><small>/ <span id="ct">1450</span> kcal</small></div>
+<div class="metric"><b id="pro">0</b><small>/ <span id="pt">90</span> g protein</small></div>
+<div class="metric"><b id="carb">0</b><small>/ <span id="cbt">140</span> g carbs</small></div>
+</div>
+<p class="muted" id="remaining"></p>
+</div>
+
+<div class="card">
+<h3>➕ Add predefined food</h3>
+<p class="muted">Search and tap any food below. Then choose the quantity and tap Add.</p>
+<div class="row" style="margin-bottom:8px"><input class="search" id="search" placeholder="🔎 Search food..." oninput="filterFoods()"><button style="width:110px" onclick="document.getElementById('search').value='';filterFoods()">Show all</button></div>
+<div class="foods" id="foods"></div>
+<div id="selected" class="hidden">
+<p><b id="selectedName"></b> <span class="muted" id="selectedUnit"></span></p>
+<div class="row"><input id="qty" type="number" min="0.1" step="0.1" value="1"><button onclick="addSelected()">Add</button></div>
+</div>
+</div>
+
+<div class="card">
+<h3>🌐 Find a new product online</h3>
+<p class="muted">Search Google for a product or packaged food. Then enter the nutrition values from the label below.</p>
+<div class="row"><input id="onlineName" placeholder="e.g. Too Yumm Protein Chips"><button onclick="googleSearch()">Search</button></div>
+</div>
+
+<div class="card">
+<h3>✏️ Add your own food</h3>
+<div class="row"><input id="customName" placeholder="Food name"><input id="customQty" type="number" min="0.1" step="0.1" placeholder="Qty"></div>
+<div class="row" style="margin-top:8px"><input id="customUnit" placeholder="Unit (g, ml, number...)"><input id="customCal" type="number" min="0" step="1" placeholder="Calories"></div>
+<div class="row" style="margin-top:8px"><input id="customPro" type="number" min="0" step="0.1" placeholder="Protein g"><input id="customCarb" type="number" min="0" step="0.1" placeholder="Carbs g"></div>
+<button onclick="addCustom()" style="margin-top:8px">Add custom food</button>
+</div>
+
+<div class="card"><h3>⚡ Quick add</h3><div class="quick" id="quick"></div></div>
+<div class="card"><h3>Today's foods</h3><div id="entries"></div></div>
+<div class="card"><h3>💡 What can I eat now?</h3><div id="suggestion" class="suggest"></div></div>
+
+<div class="card">
+<h3>🎯 Daily targets</h3>
+<div class="row"><input id="targetCal" type="number"><input id="targetPro" type="number"></div>
+<input id="targetCarb" type="number" style="margin-top:8px">
+<button onclick="saveTargets()" style="margin-top:8px">Save targets</button>
+</div>
+</div>
+
+<script>
+const foods=[
+["A2 milk","ml",100,65,3.2,4.8],["A2 curd","g",100,70,3.5,5],["Milk","ml",100,65,3.2,4.8],
+["Boiled egg","number",1,70,6.3,.5],["Egg white","number",1,17,3.6,.2],["Paneer","g",100,265,18,3],["Cheese","g",30,120,8,1],
+["Chicken cooked","g",100,165,31,0],["Fish cooked","g",100,130,25,0],["Prawns cooked","g",100,100,24,1],
+["Soya chunks dry","g",30,105,15,9],["Tofu","g",100,76,8,2],["Dal / sambar","g",200,150,8,22],
+["Chana cooked","g",100,164,9,27],["Rajma cooked","g",100,127,9,23],["Moong dal cooked","g",100,105,7,19],
+["Urad dal cooked","g",100,116,8,20],["Peanuts","g",30,170,7,5],["Greek yogurt plain","g",100,60,10,4],
+["Buttermilk plain","ml",250,60,3,5],
+["Almonds / badam","number",1,7,.25,.25],["Walnut halves","number",1,13,.3,.28],["Cashews","number",1,9,.3,.5],
+["Pistachios","number",1,4,.15,.22],["Pumpkin seeds","tbsp",1,57,3,.9],["Chia seeds","tbsp",1,58,2,5],
+["Sunflower seeds","tbsp",1,51,1.8,2],["Flax seeds","tbsp",1,55,1.9,3],["Sesame seeds","tbsp",1,52,1.6,2.2],
+["Makhana","g",20,75,2,13],["Makhana roasted masala","g",20,85,2,12],
+["Okra / bhindi","g",100,33,2,7],["Cabbage","g",100,25,1.3,6],["Brinjal / eggplant","g",100,25,1,6],
+["Carrot","g",100,41,.9,9.6],["French beans","g",100,31,1.8,7],["Broad beans","g",100,88,7.6,16],
+["Drumstick / moringa","g",100,64,2.1,8.3],["Capsicum","g",100,31,1,6],["Tomato","g",100,18,.9,3.9],
+["Cucumber","g",100,15,.7,3.6],["Spinach","g",100,23,2.9,3.6],["Cauliflower","g",100,25,1.9,5],
+["Broccoli","g",100,34,2.8,6.6],["Bottle gourd","g",100,15,.6,3.4],["Ridge gourd","g",100,20,1.2,3.4],
+["Pumpkin","g",100,26,1,6.5],["Beetroot","g",100,43,1.6,10],["Green peas","g",100,81,5.4,14],
+["Potato","g",100,87,1.9,20],["Sweet potato","g",100,86,1.6,20],["Onion","g",100,40,1.1,9.3],
+["Guava","g",100,68,2.6,14],["Papaya","g",100,43,.5,11],["Apple","g",100,52,.3,14],
+["Orange","g",100,47,.9,12],["Mosambi / sweet lime","g",100,43,.7,9],["Banana","number",1,105,1.3,27],
+["Mango","g",100,60,.8,15],["Watermelon","g",100,30,.6,7.6],["Muskmelon","g",100,34,.8,8.2],
+["Pomegranate","g",100,83,1.7,19],["Pineapple","g",100,50,.5,13],["Kiwi","g",100,61,1.1,15],
+["Pear","g",100,57,.4,15],["Chikoo / sapota","g",100,83,.4,20],["Dates","number",1,23,.2,6.2],
+["Jackfruit","g",100,95,1.7,24],["Coconut water","ml",100,19,.7,3.7],["Lemon","number",1,17,.6,5.4],
+["Cooked rice","g",100,130,2.4,28],["Roti / chapati","number",1,110,3.5,18],["Phulka","number",1,90,3,15],
+["Paratha","number",1,180,4,25],["Dosa","number",1,120,3,20],["Idli","number",1,60,2,12],
+["Ragi mudde","g",150,200,5,38],["Pongal","g",150,220,6,35],["Upma","g",150,230,6,32],
+["Poha","g",150,210,5,34],["Ragi wheat mixed flour","g",30,105,3,21],
+["Vada","number",1,150,4,18],["Mangalore bajji","number",1,170,3,18],["Mirchi bajji","number",1,160,3,16],
+["Bonda soup","serving",1,300,8,35],["Besan laddu","number",1,150,3,18],["Dark chocolate 70%","g",20,120,1.6,9],
+["Milk chocolate","g",20,108,1.5,12],["Biscuit plain","number",1,45,.6,6],["Cream biscuit","number",1,55,.6,7],
+["Murukku","g",30,150,3,18],["Mixture / namkeen","g",30,160,4,15],["Popcorn plain","g",20,75,2,15],
+["Roasted chana","g",30,115,6,18],["White bread","slice",1,70,2.5,13],["Brown bread","slice",1,65,3,12],
+["Peanut butter","tbsp",1,95,3.5,3],["Avocado","g",100,160,2,8],["Strawberries","g",100,32,.7,7.7],
+["Grapes","g",100,69,.7,18],["Plum","g",100,46,.7,11],["Peach","g",100,39,.9,10],
+["Sambar","g",200,120,6,18],["Rasam","g",200,60,2,8],["Vegetable soup","ml",250,100,4,15],
+["Curd rice","g",200,250,6,40],["Khichdi","g",200,240,7,40]
+];
+
+const quickFoods=[
+["Boiled egg",2,"2 eggs"],["Roti / chapati",1,"1 roti"],["Cooked rice",150,"Rice 150g"],["Paneer",100,"Paneer 100g"],
+["A2 curd",250,"Curd 250g"],["A2 milk",100,"Milk 100ml"],["Okra / bhindi",200,"Bhindi 200g"],["Cabbage",200,"Cabbage 200g"],
+["Guava",100,"Guava 100g"],["Papaya",150,"Papaya 150g"],["Almonds / badam",10,"10 badam"],["Walnut halves",5,"5 walnut halves"],
+["Chia seeds",1,"1 tbsp chia"],["Pumpkin seeds",1,"1 tbsp pumpkin"],["Makhana",20,"Makhana 20g"],["Milk chocolate",20,"Chocolate 20g"],
+["Dark chocolate 70%",20,"Dark chocolate 20g"],["Roasted chana",30,"Roasted chana 30g"]
+];
+
+let targets=JSON.parse(localStorage.getItem("targets")||'{"cal":1450,"pro":90,"carb":140}');
+let data=JSON.parse(localStorage.getItem("days")||"{}");let day=new Date().toISOString().slice(0,10);data[day]??=[];let selected=null;
+
+function save(){localStorage.setItem("days",JSON.stringify(data));localStorage.setItem("targets",JSON.stringify(targets));render()}
+function filterFoods(){
+ const q=(document.getElementById("search").value||"").trim().toLowerCase();
+ const matches=foods.map((f,i)=>({f,i})).filter(x=>!q||x.f[0].toLowerCase().includes(q));
+ document.getElementById("foods").innerHTML=matches.length
+ ? matches.map(x=>`<div class="food" role="button" tabindex="0" onclick="selectFood(${x.i})" onkeydown="if(event.key==='Enter')selectFood(${x.i})"><b>${x.f[0]}</b><small>per ${x.f[2]} ${x.f[1]} · ${x.f[3]} kcal · ${x.f[4]}g protein · ${x.f[5]}g carbs</small></div>`).join("")
+ : "<p class='muted'>No predefined food found. Use Add your own food below.</p>";
+}
+function selectFood(i){
+ selected=foods[i];
+ document.getElementById("selectedName").textContent=selected[0];
+ document.getElementById("selectedUnit").textContent=`per ${selected[2]} ${selected[1]}`;
+ document.getElementById("qty").value=selected[2];
+ document.getElementById("selected").classList.remove("hidden");
+ window.scrollTo({top:document.getElementById("selected").getBoundingClientRect().top+window.scrollY-80,behavior:"smooth"});
+}
+function addSelected(){if(!selected)return;let q=+qty.value;if(q<=0)return;data[day].push({name:selected[0],unit:selected[1],q,cal:selected[3]*q/selected[2],pro:selected[4]*q/selected[2],carb:selected[5]*q/selected[2]});save()}
+function addCustom(){let name=customName.value.trim(),q=+customQty.value,unit=customUnit.value.trim()||"serving",cal=+customCal.value,pro=+customPro.value||0,carb=+customCarb.value||0;if(!name||q<=0||cal<0){alert("Enter food name, quantity and calories.");return}data[day].push({name,unit,q,cal,pro,carb});["customName","customQty","customUnit","customCal","customPro","customCarb"].forEach(id=>document.getElementById(id).value="");save()}
+function googleSearch(){let n=onlineName.value.trim();if(!n){alert("Enter a product name.");return}window.open("https://www.google.com/search?q="+encodeURIComponent(n+" nutrition calories protein carbs"),"_blank")}
+function quick(name,q){let i=foods.findIndex(f=>f[0]===name);selectFood(i);qty.value=q;addSelected()}
+function removeEntry(i){data[day].splice(i,1);save()}
+function newDay(){if(confirm("Start a new day? Previous days remain saved.")){day=new Date().toISOString().slice(0,10);data[day]??=[];render()}}
+function saveTargets(){targets={cal:+targetCal.value||1450,pro:+targetPro.value||90,carb:+targetCarb.value||140};save()}
+function render(){date.textContent=new Date(day+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short",year:"numeric"});targetCal.value=targets.cal;targetPro.value=targets.pro;targetCarb.value=targets.carb;ct.textContent=targets.cal;pt.textContent=targets.pro;cbt.textContent=targets.carb;let a=data[day],c=a.reduce((s,x)=>s+x.cal,0),p=a.reduce((s,x)=>s+x.pro,0),cb=a.reduce((s,x)=>s+x.carb,0);cal.textContent=Math.round(c);pro.textContent=Math.round(p*10)/10;carb.textContent=Math.round(cb*10)/10;remaining.textContent=`Remaining: ${Math.max(0,Math.round(targets.cal-c))} kcal · ${Math.max(0,Math.round(targets.pro-p))} g protein · ${Math.max(0,Math.round(targets.carb-cb))} g carbs`;entries.innerHTML=a.length?a.map((x,i)=>`<div class="entry"><span><b>${x.name} × ${x.q} ${x.unit}</b><br><small>${Math.round(x.cal)} kcal · ${x.pro.toFixed(1)}g protein · ${x.carb.toFixed(1)}g carbs</small></span><button class="x" onclick="removeEntry(${i})">×</button></div>`).join(""):"<p class='muted'>Nothing added yet.</p>";let rc=Math.max(0,targets.cal-c),rp=Math.max(0,targets.pro-p);suggestion.innerHTML=rp>20?`You still need about <b>${Math.round(rp)} g protein</b>. Try eggs, chicken/fish, paneer, soya or curd with vegetables.`:rc>300?`You have about <b>${Math.round(rc)} kcal</b> left. A balanced meal with protein + vegetables + a moderate roti/rice portion will fit well.`:"You're close to today's target. Choose vegetables and a light protein serving if you're hungry."}
+document.getElementById("quick").innerHTML=quickFoods.map(q=>`<button onclick="quick('${q[0]}',${q[1]})">${q[2]}</button>`).join("");
+filterFoods();
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body></html>
